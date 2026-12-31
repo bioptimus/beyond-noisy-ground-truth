@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite the paper below."
+title: "Beyond the noisy ground truth: code and results"
+type: software
+authors:
+  - family-names: Vert
+    given-names: Jean-Philippe
+    affiliation: Bioptimus
+version: v2
+date-released: 2026-12-31
+license: Apache-2.0
+repository-code: "https://github.com/bioptimus/beyond-noisy-ground-truth"
+preferred-citation:
+  type: article
+  title: "Beyond the noisy ground truth: when do in silico predictions outperform spatial transcriptomics observations?"
+  authors:
+    - family-names: Vert
+      given-names: Jean-Philippe
+      affiliation: Bioptimus
+  journal: bioRxiv
+  year: 2026
+  doi: 10.64898/2026.12.11.773232
+  url: "https://doi.org/10.64898/2026.12.11.773232"
