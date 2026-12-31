@@ -4,3 +4,4 @@ data/10x_breast/
 outputs/m_optimus_spotcenter*/
 outputs/cv_ridge/
 outputs/recomputed/
+.DS_Store
