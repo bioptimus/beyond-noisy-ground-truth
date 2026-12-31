@@ -11,6 +11,10 @@ Corr(P,O) > Corr(O,T)². The paper estimates the precision Corr(O,T) of spatial 
 inequality gene by gene, estimates the fraction of genes on which a predictor wins, and applies this to M-Optimus,
 an H&E foundation model, on 33 Visium and Xenium slides.
 
+> This is research code accompanying a paper. It is not an officially supported Bioptimus product, and it is
+> not part of Bioptimus's commercial offering (models, `bioptimus-sdk`).
+> M-Optimus predictions are for research use only and are not a medical device.
+
 **To evaluate your own predictor, use the [`noisyground`](https://github.com/bioptimus/noisyground) package**, which holds the estimators,
 the test, the π̂₁ estimate, count splitting and the regime plot. This repository only reproduces the paper, and
 all its statistics go through `noisyground`.
@@ -144,6 +148,7 @@ The code of version 1 of the paper is tagged `v1` in this repository.
 ## License
 
 Apache License 2.0; see [LICENSE](./LICENSE). The datasets are not covered by this license; see their own terms.
+This is not an officially supported Bioptimus product.
 
 ## Citation
 
