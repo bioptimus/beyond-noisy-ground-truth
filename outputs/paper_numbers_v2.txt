@@ -1,0 +1,53 @@
+== log scale
+ Cross-patient, all genes (ridge):
+  v1 (v1.3 embeddings)                   slides 23 pairs 41,651 flagged 5,206 (12.5%) slides>=1 18 above-diag   1 mean rhoPO 0.347 median rhoOT 0.65 pt1/pt2 7.7/16.2
+  v2 (v1.5 embeddings)                   slides 23 pairs 41,651 flagged 5,683 (13.6%) slides>=1 18 above-diag   1 mean rhoPO 0.351 median rhoOT 0.65 pt1/pt2 7.7/18.1
+ Cross-patient, M-Optimus panel genes:
+  zero-shot M-Optimus v1.5               slides 23 pairs 13,244 flagged   110 ( 0.8%) slides>=1 13 above-diag   0 mean rhoPO 0.231 median rhoOT 0.64 pt1/pt2 1.2/0.5
+  ridge (v1.5 embeddings)                slides 23 pairs 13,244 flagged 1,804 (13.6%) slides>=1 18 above-diag   0 mean rhoPO 0.340 median rhoOT 0.64 pt1/pt2 7.8/17.8
+  overlap zero-shot & ridge flags: 48 of 110 zero-shot flags
+ Other slides (zero-shot):
+  ZEN36                                  slides  1 pairs  2,167 flagged   239 (11.0%) slides>=1  1 above-diag   0 mean rhoPO 0.300 median rhoOT 0.56 pt1/pt2 nan/11.0
+  BRCA10X                                slides  1 pairs  1,135 flagged   227 (20.0%) slides>=1  1 above-diag   0 mean rhoPO 0.303 median rhoOT 0.59 pt1/pt2 nan/20.0
+  TENX111                                slides  1 pairs    375 flagged     2 ( 0.5%) slides>=1  1 above-diag   0 mean rhoPO 0.469 median rhoOT 0.93 pt1/pt2 nan/0.5
+  TENX116                                slides  1 pairs    369 flagged     0 ( 0.0%) slides>=1  0 above-diag   0 mean rhoPO 0.423 median rhoOT 0.89 pt1/pt2 nan/0.0
+  TENX118                                slides  1 pairs    343 flagged     0 ( 0.0%) slides>=1  0 above-diag   0 mean rhoPO 0.436 median rhoOT 0.92 pt1/pt2 nan/0.0
+  TENX141                                slides  1 pairs    464 flagged     6 ( 1.3%) slides>=1  1 above-diag   0 mean rhoPO 0.541 median rhoOT 0.93 pt1/pt2 nan/1.3
+  TENX95                                 slides  1 pairs    265 flagged     1 ( 0.4%) slides>=1  1 above-diag   0 mean rhoPO 0.516 median rhoOT 0.94 pt1/pt2 nan/0.4
+  TENX157                                slides  1 pairs  3,169 flagged   449 (14.2%) slides>=1  1 above-diag   0 mean rhoPO 0.461 median rhoOT 0.76 pt1/pt2 nan/14.2
+  TENX143                                slides  1 pairs  3,727 flagged    43 ( 1.2%) slides>=1  1 above-diag   0 mean rhoPO 0.473 median rhoOT 0.87 pt1/pt2 nan/1.2
+  TENX158                                slides  1 pairs  3,633 flagged    84 ( 2.3%) slides>=1  1 above-diag   0 mean rhoPO 0.583 median rhoOT 0.90 pt1/pt2 nan/2.3
+ Within-slide ridge (v1.5):
+  BRCA10X                                slides  1 pairs  3,520 flagged 1,741 (49.5%) slides>=1  1 above-diag   0 mean rhoPO 0.396 median rhoOT 0.58 pt1/pt2 nan/49.5
+  MEND139                                slides  1 pairs  2,531 flagged   129 ( 5.1%) slides>=1  1 above-diag   0 mean rhoPO 0.223 median rhoOT 0.46 pt1/pt2 nan/5.1
+  ZEN36                                  slides  1 pairs  6,055 flagged 3,777 (62.4%) slides>=1  1 above-diag  16 mean rhoPO 0.388 median rhoOT 0.52 pt1/pt2 nan/62.4
+== prop scale
+ Cross-patient, all genes (ridge):
+  v1 (v1.3 embeddings)                   slides 23 pairs 41,651 flagged 2,350 ( 5.6%) slides>=1 23 above-diag 353 mean rhoPO 0.108 median rhoOT 0.33 pt1/pt2 5.7/5.6
+  v2 (v1.5 embeddings)                   slides 23 pairs 41,651 flagged 2,450 ( 5.9%) slides>=1 23 above-diag 362 mean rhoPO 0.108 median rhoOT 0.33 pt1/pt2 5.6/6.1
+ Cross-patient, M-Optimus panel genes:
+  zero-shot M-Optimus v1.5               slides 23 pairs 13,244 flagged   433 ( 3.3%) slides>=1 21 above-diag  62 mean rhoPO 0.084 median rhoOT 0.35 pt1/pt2 1.6/4.5
+  ridge (v1.5 embeddings)                slides 23 pairs 13,244 flagged   886 ( 6.7%) slides>=1 23 above-diag  97 mean rhoPO 0.137 median rhoOT 0.35 pt1/pt2 6.0/7.2
+  overlap zero-shot & ridge flags: 305 of 433 zero-shot flags
+ Other slides (zero-shot):
+  ZEN36                                  slides  1 pairs  2,167 flagged   172 ( 7.9%) slides>=1  1 above-diag  25 mean rhoPO 0.159 median rhoOT 0.37 pt1/pt2 nan/7.9
+  BRCA10X                                slides  1 pairs  1,135 flagged   133 (11.7%) slides>=1  1 above-diag  14 mean rhoPO 0.088 median rhoOT 0.33 pt1/pt2 nan/11.7
+  TENX111                                slides  1 pairs    375 flagged     3 ( 0.8%) slides>=1  1 above-diag   0 mean rhoPO 0.434 median rhoOT 0.94 pt1/pt2 nan/0.8
+  TENX116                                slides  1 pairs    369 flagged     2 ( 0.5%) slides>=1  1 above-diag   0 mean rhoPO 0.425 median rhoOT 0.91 pt1/pt2 nan/0.5
+  TENX118                                slides  1 pairs    343 flagged     0 ( 0.0%) slides>=1  0 above-diag   0 mean rhoPO 0.410 median rhoOT 0.91 pt1/pt2 nan/0.0
+  TENX141                                slides  1 pairs    464 flagged     0 ( 0.0%) slides>=1  0 above-diag   0 mean rhoPO 0.460 median rhoOT 0.89 pt1/pt2 nan/0.0
+  TENX95                                 slides  1 pairs    265 flagged     0 ( 0.0%) slides>=1  0 above-diag   0 mean rhoPO 0.454 median rhoOT 0.96 pt1/pt2 nan/0.0
+  TENX157                                slides  1 pairs  3,169 flagged    34 ( 1.1%) slides>=1  1 above-diag   0 mean rhoPO 0.128 median rhoOT 0.53 pt1/pt2 nan/1.1
+  TENX143                                slides  1 pairs  3,727 flagged    17 ( 0.5%) slides>=1  1 above-diag   0 mean rhoPO 0.197 median rhoOT 0.54 pt1/pt2 nan/0.5
+  TENX158                                slides  1 pairs  3,633 flagged    21 ( 0.6%) slides>=1  1 above-diag   7 mean rhoPO 0.249 median rhoOT 0.69 pt1/pt2 nan/0.6
+ Within-slide ridge (v1.5):
+  BRCA10X                                slides  1 pairs  3,520 flagged 1,455 (41.3%) slides>=1  1 above-diag  74 mean rhoPO 0.186 median rhoOT 0.30 pt1/pt2 nan/41.3
+  MEND139                                slides  1 pairs  2,531 flagged   251 ( 9.9%) slides>=1  1 above-diag  27 mean rhoPO 0.111 median rhoOT 0.29 pt1/pt2 nan/9.9
+  ZEN36                                  slides  1 pairs  6,055 flagged 1,414 (23.4%) slides>=1  1 above-diag 210 mean rhoPO 0.196 median rhoOT 0.33 pt1/pt2 nan/23.4
+== Count splitting (half depth flags confirmed on held-out half)
+  ridge all genes v1.5   log1p  pairs 41,651 half-depth flags 9,888 (23.7%) confirmed  98.8% vs not rejected  35.5%
+  ridge all genes v1.5   tilde  pairs 41,651 half-depth flags 3,051 ( 7.3%) confirmed  96.0% vs not rejected  42.2%
+  zero-shot panel v1.5   log1p  pairs 13,244 half-depth flags   535 ( 4.0%) confirmed  97.2% vs not rejected  21.0%
+  zero-shot panel v1.5   tilde  pairs 13,244 half-depth flags   603 ( 4.6%) confirmed  95.9% vs not rejected  31.3%
+  ridge all genes v1     log1p  pairs 41,651 half-depth flags 9,291 (22.3%) confirmed  98.8% vs not rejected  35.3%
+  ridge all genes v1     tilde  pairs 41,651 half-depth flags 3,010 ( 7.2%) confirmed  96.1% vs not rejected  42.0%

@@ -1,0 +1,1 @@
+{"sample_id": "TENX143", "predictor": "zeroshot", "metric": "pearson_tilde", "n_spots": 3168, "n_genes": 3727, "n_reject": 17, "n_reject_below_diag": 17, "pct_reject_below_diag": 0.45613093640998126, "median_rho_OT": 0.5395966454675005, "median_rho_PO": 0.14321800100270038, "median_D": -0.1380222536021911, "frac_y_gt_x": 0.0018781862087469815}

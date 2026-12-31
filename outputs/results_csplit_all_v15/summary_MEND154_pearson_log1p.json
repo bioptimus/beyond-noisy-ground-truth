@@ -1,0 +1,1 @@
+{"sample_id": "MEND154", "metric": "pearson_log1p", "n_spots": 2555, "n_genes": 3204, "n_reject_half": 1846, "heldout_win_among_rejected": 0.985373781148429, "heldout_win_among_not_rejected": 0.3586156111929308, "heldout_margin_rejected": 0.08947462404418934}

@@ -1,0 +1,1 @@
+{"sample_id": "TENX95", "predictor": "zeroshot", "metric": "pearson_tilde", "n_spots": 7586, "n_genes": 265, "n_reject": 0, "n_reject_below_diag": 0, "pct_reject_below_diag": 0.0, "median_rho_OT": 0.9554947942132072, "median_rho_PO": 0.5065912473780121, "median_D": -0.32180563767401227, "frac_y_gt_x": 0.0}

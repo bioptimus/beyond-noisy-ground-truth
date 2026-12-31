@@ -1,0 +1,6 @@
+TENX157: median UMI/spot 15401, sd log depth 0.71, corr(Y, log depth) 0.55, zero-shot corr 0.461 -> depth removed 0.139
+TENX143: median UMI/spot 76968, sd log depth 0.57, corr(Y, log depth) 0.64, zero-shot corr 0.473 -> depth removed 0.122
+TENX158: median UMI/spot 41887, sd log depth 0.91, corr(Y, log depth) 0.60, zero-shot corr 0.583 -> depth removed 0.287
+TENX141: median UMI/spot 12504, sd log depth 0.79, corr(Y, log depth) 0.57, zero-shot corr 0.541 -> depth removed 0.418
+ZEN36: median UMI/spot 18160, sd log depth 0.54, corr(Y, log depth) 0.38, zero-shot corr 0.300 -> depth removed 0.168
+BRCA10X: median UMI/spot 9830, sd log depth 0.67, corr(Y, log depth) 0.46, zero-shot corr 0.303 -> depth removed 0.087

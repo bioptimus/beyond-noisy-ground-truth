@@ -1,20 +1,6 @@
-# large or licensed inputs and intermediate files: regenerate with the scripts
-data/*
-!data/hest_bench/
-data/hest_bench/*
-!data/hest_bench/PRAD/
-data/hest_bench/PRAD/*
-!data/hest_bench/PRAD/prad_samples.csv
-outputs/*
-!outputs/results_hest_prad_all/
-!outputs/results_csplit_all/
-!outputs/results_within_all/
-outputs/**/*.npz
-outputs/**/*.used
 __pycache__/
-.venv/
-*.aux
-*.log
-*.out
-*.blg
-.ipynb_checkpoints/
+data/hest/
+data/10x_breast/
+outputs/m_optimus_spotcenter*/
+outputs/cv_ridge/
+outputs/recomputed/

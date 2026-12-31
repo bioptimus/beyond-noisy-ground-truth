@@ -1,0 +1,1 @@
+{"sample_id": "MEND154", "metric": "pearson_tilde", "n_spots": 2555, "n_genes": 1017, "n_reject_half": 46, "heldout_win_among_rejected": 0.9782608695652174, "heldout_win_among_not_rejected": 0.2924037460978148, "heldout_margin_rejected": 0.07229339366433303}

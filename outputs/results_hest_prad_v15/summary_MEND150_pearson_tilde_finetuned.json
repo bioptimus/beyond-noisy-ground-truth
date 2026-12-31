@@ -1,0 +1,1 @@
+{"sample_id": "MEND150", "predictor": "finetuned", "metric": "pearson_tilde", "n_spots": 1745, "n_genes": 1118, "n_reject": 70, "n_reject_below_diag": 66, "pct_reject_below_diag": 5.903398926654741, "median_rho_OT": 0.35251844031816726, "median_rho_PO": 0.08159131846053325, "median_D": -0.044930500421364566, "frac_y_gt_x": 0.018783542039355994}

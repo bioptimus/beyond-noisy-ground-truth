@@ -1,0 +1,1 @@
+{"sample_id": "ZEN36", "predictor": "zeroshot", "metric": "pearson_tilde", "n_spots": 1688, "n_genes": 2167, "n_reject": 197, "n_reject_below_diag": 172, "pct_reject_below_diag": 7.93724042455007, "median_rho_OT": 0.3714670930252919, "median_rho_PO": 0.12712174744533491, "median_D": -0.02415247506081239, "frac_y_gt_x": 0.04060913705583756}

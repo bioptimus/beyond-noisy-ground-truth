@@ -1,0 +1,21 @@
+# Formatting and lint settings (the repository is not a package).
+[tool.black]
+line-length = 88
+
+[tool.isort]
+profile = "black"
+line_length = 88
+force_single_line = true
+known_first_party = ["noisyground", "paperlib"]
+# Scripts kept as they were run for the paper, formatted with black only. isort must
+# not reorder their imports: several add pipeline/ to sys.path before importing its
+# helpers (analysis.py, rerun_pearson_log1p.py), and moving those imports first breaks them.
+skip = [
+  "pipeline/analysis.py", "pipeline/rerun_pearson_log1p.py",
+  "pipeline/run_slides_spotcenter.py", "pipeline/hest_cv_predict.py",
+  "pipeline/cv_ridge_predict.py", "pipeline/prep_hest_prad.py",
+  "pipeline/prep_10x_breast.py", "pipeline/fix_upsample_mpp.py",
+  "pipeline/fix_xenium5k_mpp.py", "pipeline/deploy_endpoint.py",
+  "pipeline/delete_endpoint.py", "analysis/simulation_section5.py",
+  "figures/fig1_regime_plot.py",
+]

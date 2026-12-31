@@ -1,0 +1,1 @@
+{"sample_id": "MEND148", "predictor": "zeroshot", "metric": "pearson_tilde", "n_spots": 1539, "n_genes": 152, "n_reject": 16, "n_reject_below_diag": 13, "pct_reject_below_diag": 8.552631578947368, "median_rho_OT": 0.4791108158572473, "median_rho_PO": 0.18376250512448317, "median_D": -0.055026627787780905, "frac_y_gt_x": 0.03289473684210526}

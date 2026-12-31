@@ -1,0 +1,1 @@
+{"sample_id": "BRCA10X", "predictor": "zeroshot", "metric": "pearson_tilde", "n_spots": 4810, "n_genes": 1135, "n_reject": 147, "n_reject_below_diag": 133, "pct_reject_below_diag": 11.71806167400881, "median_rho_OT": 0.3253808575518138, "median_rho_PO": 0.07858889674608495, "median_D": -0.04912331204295027, "frac_y_gt_x": 0.016740088105726872}

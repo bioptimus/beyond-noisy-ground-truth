@@ -1,21 +1,22 @@
-# Analysis of the included results (paper_numbers.py, make_paper_figures.py, simulation.py, regime_plot.py)
+# No-data route: numbers, tables and figures from the bundled per-gene results
+noisyground            # the estimators (pip install git+https://github.com/bioptimus/noisyground, or from PyPI once published)
 numpy
 pandas
 scipy
 matplotlib
 
 # Full pipeline
-scikit-learn
-statsmodels>=0.14
 h5py
 zstandard
 PyYAML
+scikit-learn
+statsmodels>=0.14      # pipeline/analysis.py (helpers of the M-Optimus run)
 tifffile
 imagecodecs
 tqdm
 huggingface-hub
-scanpy               # prep_10x_breast.py
-pyvips               # needs libvips (brew install libvips)
-bioptimus-sdk        # M-Optimus client and slide reader
+scanpy                 # pipeline/prep_10x_breast.py
+pyvips                 # needs libvips (brew install libvips)
+bioptimus-sdk          # M-Optimus client and slide reader (v1.5 in the paper)
 boto3
 sagemaker>=2,<3
