@@ -1,5 +1,5 @@
 # No-data route: numbers, tables and figures from the bundled per-gene results
-noisyground            # the estimators (pip install git+https://github.com/bioptimus/noisyground, or from PyPI once published)
+noisyground==0.1.0     # the estimators (https://github.com/bioptimus/noisyground); the version used for the paper
 numpy
 pandas
 scipy

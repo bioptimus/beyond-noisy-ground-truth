@@ -41,8 +41,7 @@ all its statistics go through `noisyground`.
 ## Reproducing the paper
 
 ```bash
-pip install git+https://github.com/bioptimus/noisyground   # or, once on PyPI: pip install noisyground
-pip install -r requirements.txt     # the first block suffices without raw data
+pip install -r requirements.txt     # noisyground 0.1.0 from PyPI and the rest; the first block suffices without raw data
 ```
 
 `reproduce.sh` runs one route or stage at a time, from the repository root; `./reproduce.sh` alone lists them:
