@@ -1,0 +1,21 @@
+# Analysis of the included results (paper_numbers.py, make_paper_figures.py, simulation.py, regime_plot.py)
+numpy
+pandas
+scipy
+matplotlib
+
+# Full pipeline
+scikit-learn
+statsmodels>=0.14
+h5py
+zstandard
+PyYAML
+tifffile
+imagecodecs
+tqdm
+huggingface-hub
+scanpy               # prep_10x_breast.py
+pyvips               # needs libvips (brew install libvips)
+bioptimus-sdk        # M-Optimus client and slide reader
+boto3
+sagemaker>=2,<3

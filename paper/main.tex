@@ -1,0 +1,451 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amsfonts,amssymb,amsthm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\graphicspath{{./}{figures/}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\cov}{\mathrm{Cov}}
+\newcommand{\corr}{\mathrm{Corr}}
+\newcommand{\Var}{\mathrm{Var}}
+
+\title{Beyond the noisy ground truth: when do in silico predictions outperform spatial transcriptomics observations?}
+\author{Jean-Philippe Vert\\Bioptimus\\\texttt{jp@bioptimus.com}}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Spatial transcriptomics (ST) measurements are routinely used as the ground truth for benchmarking methods that predict gene expression from histology. Yet each measurement is itself a noisy, low-count sample of the true expression, so a prediction may in principle be closer to the truth than the measurement it is compared with. We show that, when prediction and measurement errors are independent given the truth, the correlation between prediction and measurement factorizes into the product of their respective correlations with the truth. This yields a simple criterion for when the prediction is more accurate than the measurement, which can be tested from observed data alone. We provide estimators of measurement precision for count, proportion and log-count data, a bootstrap test, and a held-out validation based on count splitting. On 23 prostate Visium slides from two patients, a predictor trained on one patient's slides is significantly more accurate than the measurement on the other patient's slides for 12.5\% of tested (slide, gene) pairs on the log-count scale and 5.6\% on the proportion scale. When the test is run on half of the counts, 96--99\% of the pairs it flags are confirmed on the other half. Predicting from other regions of the same slide raises this fraction to 47--63\% on two of three slides. Prediction from histology can therefore denoise, and not merely imitate, spatial transcriptomics.
+\end{abstract}
+
+
+\section{Introduction}
+The spatial organization of gene expression within tissues is the bridge between molecular biology and physiology. From the localized microenvironments of a developing embryo to the heterogeneous landscapes of a solid tumor, where a gene is expressed is often as critical as how much it is expressed. In the last decade, spatial transcriptomics (ST) has emerged as a transformative tool that enables researchers to map the molecular architecture of tissues with increasing granularity~\cite{stahl2016visualization}.
+
+However, the field currently faces a "precision ceiling." In the physical world, capturing transcriptomic information requires a delicate balance between spatial resolution and detection sensitivity. High-resolution methods often suffer from low capture efficiency, leading to a high proportion of technical dropouts and significant stochasticity. Most experimental ST measurements are fundamentally limited by shot noise—the statistical uncertainty inherent in counting a finite number of discrete transcript molecules. Consequently, the "ground truth" we observe in the lab is not a perfect snapshot of a biological state, but rather a noisy, sparse sampling of an underlying continuous distribution.
+
+While experimentalists have been working to increase capture rates, a parallel revolution has occurred in the computational domain. Recent deep-learning architectures have demonstrated an uncanny ability to predict spatial gene expression directly from routine Hematoxylin and Eosin (H\&E) stained histology images~\cite{he2020integrating,pang2021leveraging,zeng2022spatial,bergenstrahle2022superresolved,xie2023bleep,zhang2024inferring,schmauch2025miso,nonchev2025deepspot}. These in silico methods leverage the high-resolution morphological features of a tissue—such as cell density, nuclear pleomorphism, and extracellular matrix organization—to infer the localized transcriptomic profile. Traditionally, these models are evaluated for their ability to recapitulate experimental data, on benchmark datasets such as HER2ST~\cite{andersson2021spatial}, and increasingly against single-cell-resolution references such as 10x Xenium~\cite{janesick2023high} and aggregated collections such as HEST-1k~\cite{jaume2024hest}; comprehensive comparisons across methods have recently been undertaken~\cite{wang2025benchmarking}. However, this evaluation framework rests on a questionable assumption: that the experimental measurement is an infallible gold standard.
+
+This paper is born from a provocative hypothesis: Can an \emph{in silico} prediction be more accurate than the physical measurement it was designed to emulate? If we define the "true" expression as the expectation of the experimental measurement—the signal that we would see if we could remove the stochasticity of the sampling process—then the high-resolution morphological data contained in an H\&E image may actually provide a superior estimator for this truth than a single, noisy ST observation. This question was first explored by Schmauch et al.~\cite{schmauch2025miso}, who derived in a Poisson model an explicit upper bound $R_{\max}$ on the achievable correlation between any predictor and the experimental observations and used it both to gauge the headroom available to in silico methods and to select genes on which to train them. Our work generalizes their analysis—dropping the need for any noise model in our central identity—and extends it from an upper bound on prediction performance to a positive criterion for when an in silico predictor exceeds the precision of the experimental observation itself.
+
+In this work, we provide a formal mathematical framework to compare the fidelity of experimental and computational gene expression mapping. We demonstrate that:
+\begin{itemize}
+    \item The H\&E image acts as a structural prior that can effectively "denoise" the transcriptomic landscape.
+    \item By modeling the Poisson shot noise of experimental capture against the predictive variance of \emph{in silico} predictions, we can pinpoint exactly when the computer outperforms the bench.
+    \item The criterion is testable from observed data alone, provided both correlations are computed on the same scale; we give plug-in estimators for the proportion and log-count scales, a bootstrap test, and a count-splitting check on held-out counts.
+    \item On $23$ prostate Visium slides, a cross-patient predictor built on H\&E foundation-model embeddings beats the measurement for $12.5\%$ of tested (slide, gene) pairs on the log-count scale and $5.6\%$ on the proportion scale, and a held-out check on split counts confirms $96$--$99\%$ of the pairs the test flags at half depth.
+\end{itemize}
+
+By shifting our perspective from "prediction as an imitation" to "prediction as a correction," we argue that the next generation of spatial biology will not rely on physical measurements alone, but on a hybrid paradigm where computational inference actively rectifies the inherent stochasticity of the laboratory.
+
+
+\section{Setting and notation}\label{sec:notation}
+We model respectively the true, observed and predicted expression of a given gene in a given tissue as a triple of random variables $(T,O,P)$. The stochasticity arises both from (i) where the expression is measured in the tissue, and (ii) stochastic fluctuations in the observed expression at any location. Furthermore, we assume that
+\begin{itemize}
+\item $O$ is independent of $P$ given $T$, i.e., the observed expression depends only on the true expression and does not change if the predicted expression changes,
+\item $E(O\,|\,T)=T$, i.e., the true expression is defined as the observed expression if there was no stochastic noise.
+\end{itemize}
+For any random variable $X$, we denote by $\mu_X=E[X]$ and $\sigma_X^2=E[(X-\mu_X)^2]$ the mean and variance of $X$, respectively. For any two random variables $X$ and $Y$ we denote by $\cov(X,Y) = E[(X-\mu_X)(Y-\mu_Y)]$ and $\corr(X,Y) = \cov(X,Y) / \sqrt{\sigma_X^2 \sigma_Y^2}$ their covariance and correlation, respectively.
+
+We define the precision of an estimator (observed $O$ or predicted $P$) of the true expression $T$ as the correlation between the estimator and $T$. We say the \emph{in silico} prediction is better than the experimental observation if $\corr(O,T)<\corr(P,T)$, and vice-versa.
+
+
+\section{Main result}
+Our first result clarifies the regimes where the \emph{in silico} predictions and experimental observations outperform each other, in terms of quantities that depend on the unobserved true expression $T$:
+\begin{theorem}\label{thm:main}
+\begin{enumerate}
+\item The precision of the experimental observations is:
+\begin{equation}\label{eq:t1}
+    \corr(O,T) = \sqrt{\frac{\sigma_T^2}{\sigma_T^2 + E[\sigma^2_{O\,|\,T}]}}\,.
+\end{equation}
+\item Assuming $\sigma_T>0$, the \emph{in silico} prediction is perfect, i.e., $\corr(P,T)=1$, if and only if
+\begin{equation}\label{eq:t2}
+    \corr(P,O) = \corr(O,T)\,.
+\end{equation}
+\item Assuming $\sigma_T>0$, the \emph{in silico} prediction is better than the experimental observation, i.e., $\corr(P,T)>\corr(O,T)$, if and only if
+\begin{equation}\label{eq:t3}
+    \corr(P,O) > \corr(O,T)^2\,.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+Figure~\ref{fig:regimes} illustrates the different regimes characterized by Theorem~\ref{thm:main}. On the $X$ axis we plot the precision of the experimental observations. We discuss in the next section how to estimate it in practice, based on its exact expression (\ref{eq:t1}). If there was no experimental noise, the experimental observation $O$ would be equal to the true expression $T$ and the precision would be equal to 1 (green segment on the right). On the $Y$ axis, we plot the correlation between the predicted $P$ and observed $O$ expressions. As both are observed, this can be estimated easily and is often used as a measure of performance for the prediction. The second point of Theorem~\ref{thm:main} shows that this correlation is upper bounded by the precision of the experimental measure $\corr(O,T)$, and that the \emph{in silico} prediction is perfect when this correlation reaches its upper bound (blue diagonal). The more interesting part of the plot is the red area, where $\corr(P,O)$ is below the perfect upper bound $\corr(O,T)$ but above its square $\corr(O,T)^2$: the third point of Theorem~\ref{thm:main} clarifies that this is the regime where the prediction is not necessarily perfect, but strictly better than the experimental observations. If $\corr(P,O)$ decreases below $\corr(O,T)^2$, then the experimental observation is a better approximation to the true expression than the predicted one.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.7\linewidth]{regime_plot.pdf}
+  \caption{Regimes where the \emph{in silico} prediction $P$ outperforms
+  the experimental observation $O$ as estimators of the true expression $T$.
+  The region above the diagonal $y=x$ is unreachable, and the diagonal itself
+  is attained if and only if the prediction is perfect (item 2 of the theorem).
+  Between the diagonal and the parabola $y=x^2$, the prediction beats the experiment
+  (item 3). Below the parabola, the experiment is more correlated with the
+  truth than the prediction is.}
+  \label{fig:regimes}
+\end{figure}
+
+A few comments on Theorem~\ref{thm:main} are in order. First, the assumptions of Section~\ref{sec:notation}---conditional independence $O\perp\!\!\!\perp P\,|\,T$ and the equality $E[O\,|\,T]=T$---are mild and impose no specific noise model: $T$, $O$, and $P$ may equally well denote raw counts, $\log(1+\mathrm{count})$ values, or any other transform of the underlying measurements, provided the conditional-mean equality is interpreted on the same scale. Practical noise models (Poisson on counts, Gaussian on $\log1p$ values) only enter in Section~\ref{sec:empirical} when we estimate $\corr(O,T)$ from observed data. Second, item 1 generalizes the upper bound $R_{\max}$ derived by Schmauch et al.~\cite{schmauch2025miso} in a Poisson noise model: their formula (their Eq.~15) is the special case of~(\ref{eq:t1}) where $\sigma^2_{O\,|\,T}=T$, and is recovered in Section~\ref{sec:cor_OT} below. Item~3 of the theorem then goes beyond this upper bound and characterizes \emph{when} an in silico predictor exceeds the experimental precision rather than just bounding it.
+
+\section{Empirical evaluation}\label{sec:empirical}
+To estimate empirically in which regime we are for a given gene in a given tissue, we assume that we have access to a sample $(T_i, O_i, P_i)_{i=1,\ldots,n}$ sampled independently from the distribution of $(T,O,P)$, where $O_i$ (the $i$-th experimental observation) and $P_i$ (the $i$-th \emph{in silico} prediction) are observed, for $i=1,\ldots,n$. In practice, given a tissue for which we have both an image of the tissue and an experimental spatial transcriptomics profile that measures the gene expression in $n$ spots, $O_i$ would be the gene expression measured in the $i$-th spot, and $P_i$ would be the predicted expression in the $i$-th spot from the corresponding image. We now discuss how to estimate $\corr(P,O)$ and $\corr(O,T)$ from the observed empirical data.
+
+\subsection{Estimating \texorpdfstring{$\corr(P,O)$}{Corr(P,O)}}\label{sec:cor_PO}
+
+Both $P$ and $O$ are observed, so $\corr(P,O)$ can be estimated by the standard empirical (Pearson) correlation:
+\begin{equation}\label{eq:rhoPO_hat}
+    \widehat{\corr}(P,O) = \frac{\sum_{i=1}^n (O_i-\bar O)(P_i-\bar P)}{\sqrt{\sum_{i=1}^n (O_i-\bar O)^2}\sqrt{\sum_{i=1}^n (P_i-\bar P)^2}}\,,
+\end{equation}
+where $\bar O = n^{-1}\sum_i O_i$ and $\bar P = n^{-1}\sum_i P_i$. Under the assumption that $(O,P)$ has finite second moments, $\widehat{\corr}(P,O)$ is consistent and asymptotically normal as $n\to\infty$.
+
+\subsection{Estimating \texorpdfstring{$\corr(O,T)$}{Corr(O,T)}}\label{sec:cor_OT}
+
+Estimating $\corr(O,T)$ is less straightforward, because $T$ is unobserved. By Theorem~\ref{thm:main}, however, the precision of the experimental measurement only depends on $\sigma_T^2$ and on the average conditional variance $E[\sigma_{O\,|\,T}^2]$, both of which can be estimated under additional structural assumptions on the noise distribution. We discuss three natural choices below.
+
+\paragraph{Poisson model.} A standard model for ST counts is to assume that $O\,|\,T \sim \mathrm{Poisson}(T)$~\cite{zhao2022modeling,sarkar2021separating,svensson2020droplet}, in which case the conditional variance equals the conditional mean: $\sigma_{O\,|\,T}^2 = T$. The total-variance decomposition then gives
+\begin{equation}\label{eq:totvar_poisson}
+\sigma_O^2 = \Var(E[O\,|\,T]) + E[\Var(O\,|\,T)] = \sigma_T^2 + \mu_T = \sigma_T^2 + \mu_O\,.
+\end{equation}
+Substituting in (\ref{eq:t1}) we obtain
+\begin{equation}\label{eq:rhoOT_poisson}
+\corr(O,T) = \sqrt{\frac{\sigma_O^2-\mu_O}{\sigma_O^2}}\,,
+\end{equation}
+which depends only on the marginal distribution of $O$. A natural plug-in estimator is then
+\begin{equation}\label{eq:rhoOT_hat_poisson}
+    \widehat{\corr}(O,T) = \sqrt{\frac{s_O^2-\bar O}{s_O^2}}\,,
+\end{equation}
+where $s_O^2 = (n-1)^{-1}\sum_i (O_i-\bar O)^2$. The estimator is well defined whenever $s_O^2>\bar O$, i.e.\ when the observed counts are overdispersed relative to Poisson noise. Since $\sigma_O^2-\mu_O=\sigma_T^2$ by~(\ref{eq:totvar_poisson}), this is the sample counterpart of the condition $\sigma_T^2>0$ that the true expression varies across spots; when it fails, we set $\widehat{\corr}(O,T)=0$. The same closed-form expression for the precision of the experimental observation under a Poisson model was previously derived by Schmauch et al.~\cite{schmauch2025miso} (denoted $R_{\max}$ in their work), where it is used as an upper bound on the achievable performance of in silico predictors and as a criterion for selecting genes on which to train. Our framework recovers this bound and additionally characterizes the regime in which an in silico predictor exceeds the precision of the observation itself.
+
+\paragraph{Logarithmic model.} ST counts are often analyzed after a $\log(1+x)$ transformation, both for visualization and for downstream modeling~\cite{hafemeister2019normalization}. Letting $Y=\log(1+O)$ and $M$ be a predictor of $Y$, the role of the unobserved truth is played by $g(T) := E[\log(1+O)\,|\,T]$, the conditional mean in $\log1p$ space. Theorem~\ref{thm:main} applies verbatim with $(T,O,P)$ replaced by $(g(T),Y,M)$; in particular,
+\begin{equation}\label{eq:rhoYg}
+\corr(Y,g(T)) = \sqrt{\frac{\Var(g(T))}{\Var(g(T)) + E[\Var(Y\,|\,T)]}} = \sqrt{\frac{\sigma_Y^2 - E[\Var(Y\,|\,T)]}{\sigma_Y^2}}\,.
+\end{equation}
+Under the Poisson model $O\,|\,T\sim\mathrm{Poisson}(T)$, the conditional variance $v(t):=\Var(\log(1+O)\,|\,T=t)$ is a known function of $t$, computable to any precision by summing over the Poisson distribution. The unknown quantity $E[v(T)]$ in~(\ref{eq:rhoYg}) then depends only on the distribution of $T$, which we estimate by method of moments: we model the distribution of $T$ across spots as a Gamma distribution, so that $O$ is negative binomial, and choose its shape $r=\bar O^2/(s_O^2-\bar O)$ and scale $\bar O/r$ so that the mean and variance of $O$ match their sample values. No posterior is involved: the fitted Gamma is used only to compute $E[v(T)]$. The plug-in estimator is
+\begin{equation}\label{eq:rhoYg_hat}
+\widehat{\corr}(Y,g(T)) = \sqrt{\frac{s_Y^2 - \widehat{E}[v(T)]}{s_Y^2}}\,,
+\end{equation}
+where $s_Y^2$ is the sample variance of $Y_i = \log(1+O_i)$ and $\widehat{E}[v(T)]$ is the expectation of $v(T)$ under the fitted Gamma distribution (if $s_O^2\le\bar O$, we use $v(\bar O)$). This one-dimensional integral can be computed by any standard quadrature rule; in our implementation we approximate it by the average of $v$ at the midpoints of $K$ intervals of equal probability under the fitted Gamma, with $K=64$. This choice is not critical: any $K$ large enough gives the same estimate, and with $K=64$ the approximation of $E[v(T)]$ is within $0.2\%$ of exact numerical integration for means between $0.5$ and $20$ counts per spot and shapes between $0.3$ and $10$. A simpler alternative is the delta-method approximation $\Var(Y\,|\,T)\approx T/(1+T)^2$, estimated by the average of $O_i/(1+O_i)^2$. We do not recommend it at the counts typical of Visium: when most counts are $0$ or $1$, this average underestimates the noise term and pushes $\widehat{\corr}(Y,g(T))$ towards $1$. The two estimators agree when counts are large.
+
+\paragraph{Spotnorm model.} A widely used preprocessing step is per-spot total-count normalization: at spot $i$, each gene count $O_{ig}$ is divided by the spot's total count $N_i = \sum_{g'} O_{ig'}$, yielding the observed proportion $\tilde O_{ig} := O_{ig}/N_i$. For a fixed gene we drop the gene index and write $\tilde O_i := O_i/N_i$. The natural latent quantity is the corresponding population proportion $\tilde T_i := T_i / S_i$ with $S_i := \sum_{g'} T_{ig'}$. If the per-gene counts at each spot are conditionally independent Poissons given the per-gene latent rates, the classical Poisson--multinomial connection gives
+\begin{equation*}
+    O_i \mid T_{i\cdot}, N_i \;\sim\; \mathrm{Binomial}(N_i,\, \tilde T_i)\,,
+\end{equation*}
+so that $E[\tilde O_i \mid \tilde T_i, N_i] = \tilde T_i$ and $\Var(\tilde O_i \mid \tilde T_i, N_i) = \tilde T_i(1-\tilde T_i)/N_i$. Treating the observed totals $(N_i)$ as known per-spot scaling factors, the assumptions of Section~\ref{sec:notation} hold with $(T,O,P)\to(\tilde T,\tilde O,\tilde P)$, and Theorem~\ref{thm:main} item~1 gives
+\begin{equation}\label{eq:rhoOT_spotnorm}
+\corr(\tilde O, \tilde T) = \sqrt{\frac{\sigma_{\tilde O}^2 - E[\tilde T(1-\tilde T)/N]}{\sigma_{\tilde O}^2}}\,,
+\end{equation}
+since the binomial-variance term enters the denominator of~(\ref{eq:t1}) and is itself the bias of $\sigma_{\tilde O}^2$ as an estimator of $\sigma_{\tilde T}^2$. The unobserved quantity $E[\tilde T(1-\tilde T)/N]$ admits an exact plug-in: from $E[\tilde O \mid \tilde T, N] = \tilde T$ and $E[\tilde O^2 \mid \tilde T, N] = \tilde T(1-\tilde T)/N + \tilde T^2$, a direct calculation gives $E[\tilde O(1-\tilde O)/(N-1) \mid \tilde T, N] = \tilde T(1-\tilde T)/N$, hence $E[\tilde T(1-\tilde T)/N] = E[\tilde O(1-\tilde O)/(N-1)]$. The corresponding estimator is
+\begin{equation}\label{eq:rhoOT_hat_spotnorm}
+\widehat{\corr}(\tilde O, \tilde T) = \sqrt{\frac{s_{\tilde O}^2 - \overline{\tilde O(1-\tilde O)/(N-1)}}{s_{\tilde O}^2}}\,,
+\end{equation}
+where the numerator subtracts the sample average of $\tilde O_i(1-\tilde O_i)/(N_i-1)$ across spots from the sample variance of $\tilde O_i$. As in the Poisson model, the estimator is well defined whenever the sample variance of $\tilde O$ exceeds the average binomial sampling noise. Since $\sigma_{\tilde O}^2-E[\tilde T(1-\tilde T)/N]=\sigma_{\tilde T}^2$, this is the sample counterpart of the condition $\sigma_{\tilde T}^2>0$ that the true proportion varies across spots; when it fails, we set $\widehat{\corr}(\tilde O,\tilde T)=0$. In the limit of large per-spot totals $N_i\to\infty$ the binomial variance term vanishes and $\widehat{\corr}(\tilde O, \tilde T)\to 1$, recovering the intuition that the proportion is observed without noise when the spot is sequenced deeply enough.
+
+\subsection{Bootstrap confidence intervals and tests}\label{sec:bootstrap}
+
+The plug-in estimators (\ref{eq:rhoOT_hat_poisson}) and (\ref{eq:rhoYg_hat}) are continuous functions of empirical moments of $(O,P)$, so they are consistent. However, they are nonlinear (a ratio of two estimated quantities, one of which can be small), and analytic confidence intervals based on the delta method tend to be unreliable when the experimental noise dominates—precisely the regime of practical interest. We therefore recommend the nonparametric pairs bootstrap, which makes no further parametric assumptions beyond the i.i.d.~sampling of $(O_i,P_i)_{i=1,\ldots,n}$.
+
+Given a generic estimator $\hat\theta=\hat\theta(\{(O_i,P_i)\}_{i=1}^n)$—for example $\widehat{\corr}(P,O)$, $\widehat{\corr}(O,T)$, or the test statistic $\hat D := \widehat{\corr}(P,O) - \widehat{\corr}(O,T)^2$ used to assess whether the prediction outperforms the experiment—the procedure is described in Algorithm~\ref{alg:bootstrap}.
+
+\begin{algorithm}
+\caption{Pairs bootstrap for correlation estimators.}\label{alg:bootstrap}
+\begin{algorithmic}[1]
+\Require Sample $\{(O_i,P_i)\}_{i=1}^n$, estimator $\hat\theta$, number of resamples $B$.
+\State Compute the point estimate $\hat\theta_{\mathrm{obs}}$ on the original sample.
+\For{$b=1,\ldots,B$}
+    \State Draw indices $i_1^{*,b},\ldots,i_n^{*,b}$ i.i.d.~uniformly with replacement from $\{1,\ldots,n\}$.
+    \State Form the resample $\mathcal D^{*,b}=\{(O_{i_k^{*,b}},P_{i_k^{*,b}})\}_{k=1}^n$.
+    \State Compute $\hat\theta^{*,b} = \hat\theta(\mathcal D^{*,b})$.
+\EndFor
+\State \Return $\hat\theta_{\mathrm{obs}}$ together with the empirical distribution $\{\hat\theta^{*,b}\}_{b=1}^B$.
+\end{algorithmic}
+\end{algorithm}
+
+A $(1-\alpha)$ confidence interval for the population quantity $\theta$ is given by the empirical $\alpha/2$ and $1-\alpha/2$ quantiles of $\{\hat\theta^{*,b}\}$ (percentile method).
+
+We emphasize two points. First, the resampling must keep $(O_i,P_i)$ paired: resampling the two coordinates independently would destroy their dependence and give intervals centered on zero. Second, on a given resample the variance estimator $s_O^2-\bar O$ in (\ref{eq:rhoOT_hat_poisson}) (or its $\log1p$ analog) can be small or even negative, in which case $\widehat{\corr}(O,T)$ is set to $0$ by convention (and $\hat D$ to $\widehat{\corr}(P,O)$). The fraction of resamples on which this clipping occurs is itself informative: when it is non-negligible, the data are at the edge of the regime where the Poisson plug-in is well-defined, and confidence intervals will be correspondingly wide.
+
+To test whether the \emph{in silico} prediction is significantly better than the experimental observation, we use the test statistic $\hat D = \widehat{\corr}(P,O) - \widehat{\corr}(O,T)^2$. By the third point of Theorem~\ref{thm:main}, the null hypothesis $\corr(P,T)\leq\corr(O,T)$ is equivalent to $D := \corr(P,O)-\corr(O,T)^2\leq 0$. A one-sided bootstrap $p$-value is given by the proportion of resamples on which $\hat D^{*,b} \leq 0$, after recentering at $\hat D_{\mathrm{obs}}$. Equivalently, we report the bootstrap confidence interval for $D$ and reject the null when its lower bound is positive.
+
+\subsection{Summary of the empirical procedure}
+
+In summary, given a sample $(O_i,P_i)_{i=1,\ldots,n}$ for a fixed gene and tissue, we proceed as follows:
+\begin{enumerate}
+    \item Compute the point estimates $\widehat{\corr}(P,O)$ from~(\ref{eq:rhoPO_hat}) and $\widehat{\corr}(O,T)$ on the same scale: (\ref{eq:rhoOT_hat_poisson}) for raw counts, (\ref{eq:rhoYg_hat}) for $\log(1+\text{count})$, or (\ref{eq:rhoOT_hat_spotnorm}) for per-spot proportions (Section~\ref{sec:safeguards}).
+    \item Derive $\widehat{\corr}(P,T) = \widehat{\corr}(P,O)/\widehat{\corr}(O,T)$ from the second item of Theorem~\ref{thm:main}, clipped to $[-1,1]$.
+    \item Run Algorithm~\ref{alg:bootstrap} with $B=10^4$ resamples to obtain $95\%$ confidence intervals for the three correlations and for the test statistic $\hat D$.
+    \item Conclude that the \emph{in silico} prediction is significantly better than the experimental observation for that gene if the lower bound of the bootstrap CI for $D$ is strictly positive.
+\end{enumerate}
+
+\subsection{Practical safeguards}\label{sec:safeguards}
+
+Applying the procedure to real data taught us four lessons, which we recommend as part of the procedure.
+
+\paragraph{Use the same scale on both axes.} Theorem~\ref{thm:main} compares $\corr(P,O)$ with $\corr(O,T)^2$ for one and the same variable $O$. If $\corr(P,O)$ is computed on $\log(1+\text{count})$ but $\corr(O,T)$ on per-spot proportions, the two sides of~(\ref{eq:t3}) refer to different observations, and the comparison has no meaning; in our hands, such mixtures produced many genes above the diagonal $y=x$, which the theorem forbids. We therefore pair Pearson$(P,\log(1+O))$ with the estimator~(\ref{eq:rhoYg_hat}) (the \emph{log-count scale}), and Pearson$(P,O/N)$ with the estimator~(\ref{eq:rhoOT_hat_spotnorm}) (the \emph{proportion scale}), and fit a separate predictor $P$ for each scale.
+
+\paragraph{Remove near-empty spots.} The proportion $O_i/N_i$ is very noisy when the spot total $N_i$ is small, and spots outside or at the edge of the tissue can have $N_i$ close to zero. We keep only spots with $N_i\ge 0.1\times\mathrm{median}(N)$.
+
+\paragraph{Use the diagonal as a diagnostic.} In the population, no point lies above the diagonal $\corr(P,O)=\corr(O,T)$. A point estimate far above it signals that an assumption fails (for instance leakage between $P$ and the noise of $O$) or that the estimator of $\corr(O,T)$ is biased for that gene. We report the fraction of genes above the diagonal for every slide, and we count as ``prediction better'' only genes that are rejected by the test \emph{and} lie on or below the diagonal.
+
+\paragraph{Confirm on held-out counts.} Poisson thinning, known as count splitting or data thinning~\cite{neufeld2024inference,neufeld2024data} and used for molecular cross-validation of single-cell denoising methods~\cite{batson2019molecular}, gives a held-out check of the test. Draw $O^{(1)}_i\sim\mathrm{Binomial}(O_i,1/2)$ for every gene and spot, and set $O^{(2)}_i=O_i-O^{(1)}_i$. Under the Poisson model, the two halves are independent given $T$ and have the same distribution. We run the test of Section~\ref{sec:bootstrap} on the first half alone, i.e.\ at half the sequencing depth, and check each flagged gene on the second half with
+\begin{equation}\label{eq:csplit}
+\corr(P, h(O^{(2)})) > \corr(h(O^{(1)}), h(O^{(2)}))\,,
+\end{equation}
+where $h$ is the transform of the chosen scale ($h(O)=\log(1+O)$, or $O/N$ with $N$ the spot total of the same half). Let $g_{1/2}(T):=E[h(O^{(1)})\,|\,T]=E[h(O^{(2)})\,|\,T]$ be the truth on that scale at half depth. Since $P$ and $h(O^{(1)})$ are both independent of $h(O^{(2)})$ given $T$, the key identity~(\ref{eq:key_identity}) applies to both sides of~(\ref{eq:csplit}), with $h(O^{(2)})$ as the observation and $g_{1/2}(T)$ as the truth; after cancelling the common factor $\corr(h(O^{(2)}),g_{1/2}(T))$, inequality~(\ref{eq:csplit}) holds if and only if $\corr(P,g_{1/2}(T))>\corr(h(O^{(1)}),g_{1/2}(T))$. It therefore checks, on independent counts and on any scale, the claim made by a flag at half depth: that the prediction is more accurate than the half-depth observation. It involves only Pearson correlations between observed quantities and none of the plug-in estimators of Section~\ref{sec:cor_OT}. The check is conservative when the two halves share spot-level noise beyond Poisson sampling, for example variation in capture efficiency, because such noise inflates the right-hand side.
+
+\subsection{Sample-size guidance}\label{sec:samplesize}
+
+Before applying the procedure, an experimentalist may want to know how many spots $n$ are required to detect a given improvement of the in silico prediction over the experiment. Under standard regularity conditions, $\hat D$ is asymptotically normal:
+\begin{equation}\label{eq:Dhat_asymp}
+\sqrt{n}\,(\hat D - D) \;\xrightarrow{d}\; \mathcal N(0,\, \sigma_D^2)\,,
+\end{equation}
+where $\sigma_D^2$ depends on the joint distribution of $(O,P)$ through the asymptotic variances of $\widehat{\corr}(P,O)$ and $\widehat{\corr}(O,T)$ and their covariance, by the delta method applied to $D = \corr(P,O) - \corr(O,T)^2$. The classical large-sample formula then gives, for a one-sided test at level $\alpha$ and power $1-\beta$ against an effect of size $D$:
+\begin{equation}\label{eq:samplesize}
+n \;\geq\; \left(\frac{(z_{1-\alpha} + z_{1-\beta})\,\sigma_D}{D}\right)^2\,,
+\end{equation}
+where $z_{1-\alpha}$ and $z_{1-\beta}$ denote the corresponding standard-normal quantiles. We do not give a closed-form expression for $\sigma_D^2$ since it depends on the unknown distribution of $(O,P)$ and on the noise model used to estimate $\corr(O,T)$, but we make two practical observations.
+
+First, $\sigma_D^2$ admits a free upper bound from the trivial range $\hat D\in[-2,2]$ (since each correlation is in $[-1,1]$ and we square one of them), and, more usefully, can be estimated empirically from a pilot dataset by the bootstrap variance of $\hat D$ used in Section~\ref{sec:bootstrap}. Second, in the simulations of Section~\ref{sec:simulation} we found $\sigma_D \approx 0.87$ at the operating point $\corr(O,T)=0.7$, with very little variation between $D=0$ and $D=0.10$. Plugging $\sigma_D = 0.87$ into~(\ref{eq:samplesize}) for $\alpha=0.05$ and power $1-\beta=0.80$ predicts $n\approx 470$ spots to detect $D=0.1$ and $n\approx 1{,}870$ spots to detect $D=0.05$, both consistent with the simulation results in Section~\ref{sec:simulation}. As a rule of thumb for planning purposes, $\sigma_D \approx 1$ is a safe default in the moderate-precision regime $\corr(O,T)\in[0.5, 0.9]$ that corresponds to most published ST datasets; pilot data should be used to refine $\sigma_D^2$ when high precision is required.
+We apply this procedure first on simulated data in Section~\ref{sec:simulation}, then on real ST data in Section~\ref{sec:realdata}.
+
+\section{Simulation study}\label{sec:simulation}
+
+We first validate the procedure of Section~\ref{sec:empirical} on simulated data where the population correlations are known by construction, so that the bootstrap confidence intervals and the test of $D>0$ can be checked against ground truth. The simulation also lets us visualize how the bootstrap intervals are distributed across the different regimes of Figure~\ref{fig:regimes}.
+
+\paragraph{Generative model.} For each of $G=100$ genes, we draw $n=1000$ independent triples $(T_i, O_i, P_i)$ from the following model. The latent true expression $T$ follows a Gamma distribution with prescribed mean $\mu_T$ and coefficient of variation $\mathrm{CV}_T$, so that $E[T]=\mu_T$ and $\sigma_T^2 = \mu_T^2 \mathrm{CV}_T^2$; the Gamma keeps $T>0$ at all sequencing depths. The experimental observation is $O\,|\,T\sim\mathrm{Poisson}(T)$, satisfying $E[O\,|\,T]=T$ and matching the Poisson noise model of Section~\ref{sec:cor_OT}. The in silico predictor is generated as
+\begin{equation}\label{eq:sim_P}
+P = \rho_{PT}\,\widetilde T + \sqrt{1-\rho_{PT}^2}\,Z\,,
+\end{equation}
+where $\widetilde T = (T-\bar T)/s_T$ is the empirically standardized $T$, $Z\sim\mathcal N(0,1)$ is independent of $(T,O)$, and $\rho_{PT}\in[0,1]$ is a target population correlation between $P$ and $T$. By construction, $P$ is independent of $O$ given $T$ (because $Z$ is independent of $O$), and $\corr(P,T)=\rho_{PT}$ in the realized sample. The population correlations are then $\corr(O,T)=\sqrt{\sigma_T^2/(\sigma_T^2+\mu_T)}$ from Theorem~\ref{thm:main} item~1, and $\corr(P,O)=\rho_{PT}\cdot\corr(O,T)$ from the key identity~(\ref{eq:key_identity}).
+
+\paragraph{Gene grid.} To populate the regime plot of Figure~\ref{fig:regimes}, we vary three parameters across the $100$ genes on a $5\times 4\times 5$ grid: $\mu_T\in\{0.3, 1, 3, 10, 30\}$ (low to high capture), $\mathrm{CV}_T\in\{0.3, 0.7, 1.2, 2.0\}$ (low to high spatial variability of the latent expression), and $\rho_{PT}\in\{0.1, 0.4, 0.7, 0.9, 1.0\}$ (poor to perfect predictor). Light multiplicative jitter on $\mu_T$ and $\mathrm{CV}_T$ and additive jitter on $\rho_{PT}$ desaturate the grid lines. This choice produces $61$ genes for which the prediction does not improve on the experiment ($\corr(P,T)\leq\corr(O,T)$, equivalently $D\leq 0$) and $39$ genes for which it does ($D>0$).
+
+\paragraph{Estimation and inference.} For each gene we estimate $\widehat{\corr}(P,O)$, $\widehat{\corr}(O,T)$, $\widehat{\corr}(P,T)=\widehat{\corr}(P,O)/\widehat{\corr}(O,T)$, and $\hat D=\widehat{\corr}(P,O)-\widehat{\corr}(O,T)^2$ as in Section~\ref{sec:empirical}. Bootstrap confidence intervals are obtained by Algorithm~\ref{alg:bootstrap} with $B=2{,}000$ resamples (percentile method on the natural scale). The test of \emph{prediction $>$ experiment} rejects when the lower bound of the $95\%$ bootstrap CI for $D$ is strictly positive.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{simulation_results.pdf}
+  \caption{Simulation study with $G=100$ genes and $n=1000$ spots per gene. Each gene contributes one shaded rectangle (its $95\%$ bootstrap CI for $(\corr(O,T),\corr(P,O))$) and one point estimate. Genes for which the test rejects the null \emph{prediction $\leq$ experiment} are shown in green, the others in grey. The diagonal $y=x$ and the parabola $y=x^2$ delimit the regimes of Theorem~\ref{thm:main}: between them the prediction is more accurate than the observation, below the parabola the observation is more accurate. The annotation reports the empirical Type-I error and power of the test, estimated separately by Monte Carlo at the boundary $D=0$ and at small positive effects $D\in\{0.05, 0.10\}$, all with $\corr(O,T)=0.7$.}
+  \label{fig:simulation}
+\end{figure}
+
+\paragraph{Calibration.} Because most genes on the $100$-gene grid sit far from the boundary $D=0$, the rejection rate restricted to the $61$ null genes ($0/61$ in our run) is dominated by genes where rejection is intrinsically rare, and is not a clean estimate of the size of the test. To calibrate the test we therefore run a separate Monte Carlo experiment: at a fixed operating point $\corr(O,T)=0.7$ (chosen by setting $\mu_T=5$ and $\mathrm{CV}_T=\sqrt{0.49/(0.51\cdot 5)}\approx 0.438$), we vary the target effect $D\in\{0, 0.05, 0.10\}$, which fixes $\rho_{PT}=(D+\corr(O,T)^2)/\corr(O,T)\in\{0.700, 0.771, 0.843\}$, and we estimate the rejection rate over $500$ independent replicates of size $n=1000$ with $B=1{,}000$ bootstrap resamples each. We obtain a Type-I error of $0.042$ at $D=0$ (target $\alpha=0.05$, Monte Carlo standard error $\approx 0.009$), a power of $0.528$ at $D=0.05$, and a power of $0.978$ at $D=0.10$. The pointwise CI coverage of the bootstrap intervals for $\corr(O,T)$ and $\corr(P,O)$ on the $100$-gene grid is $92\%$ and $97\%$, both within bootstrap accuracy of the nominal $95\%$.
+
+\paragraph{Interpretation.} Three observations stand out. First, the bootstrap CIs visibly widen as $\corr(O,T)$ approaches its upper bound; this is the expected consequence of the Poisson plug-in $\sqrt{(s_O^2-\bar O)/s_O^2}$ becoming nonlinear and small-denominator near the regime where $T$ is close to deterministic. Second, the test is well calibrated at the null boundary and has substantial power against effects of size $D=0.10$ at $n=1000$ spots, which is at or below the spot count of a typical Visium slide. Third, several genes whose point estimate $(\widehat{\corr}(O,T),\widehat{\corr}(P,O))$ falls in the prediction-better region of the regime plot are nevertheless not flagged as significant by the test, because their CI for $D$ still straddles zero; conversely no gene with a point estimate well below the parabola is incorrectly flagged. The decision rule based on the bootstrap CI for $D$ is thus appropriately conservative as a screen for genes on which an in silico predictor is genuinely more accurate than the experimental measurement.
+
+\paragraph{Validation of the spotnorm estimator.} We validate separately the plug-in estimator~(\ref{eq:rhoOT_hat_spotnorm}) proposed for per-spot total-count normalized data. For each of five per-spot depth targets $E[N]\in\{100, 300, 1{,}000, 3{,}000, 10{,}000\}$, we simulate $20$ independent scenes with $n=2{,}000$ spots and $G=50$ conditionally-Poisson gene counts per spot; per-gene means are drawn from a Gamma across genes, per-spot totals are scaled to hit the target $E[N]$, and a multiplicative Gamma shock is applied per (spot, gene) cell so that the latent proportions $\tilde T_{ig}$ vary non-trivially across spots. For each of four focal genes ($g\in\{0,1,5,10\}$) in each replicate, we record two quantities: the ``empirical truth'' $\corr(\tilde O_g, \tilde T_g)$, computable in the simulation because $\tilde T_g$ is known, and the plug-in estimate $\widehat{\corr}(\tilde O_g, \tilde T_g)$ from~(\ref{eq:rhoOT_hat_spotnorm}), which uses only $\tilde O_g$ and the per-spot totals $N$. Averaging over the $20\times 4=80$ (gene, replicate) pairs at each depth, we obtain the results of Table~\ref{tab:spotnorm}. The spotnorm plug-in tracks the ground truth across two orders of magnitude of sequencing depth, with mean bias below $0.01$ in absolute value at every setting and with the estimator's variability across replicates decreasing from $\pm 0.08$ at $E[N]=100$ to $\pm 0.01$ at $E[N]=10{,}000$. As expected from~(\ref{eq:rhoOT_hat_spotnorm}), the estimator approaches $1$ as $E[N]\to\infty$, recovering the noise-free limit. For comparison, applying the naive Poisson plug-in~(\ref{eq:rhoOT_hat_poisson}) directly to the normalized data $\tilde O$ returns $0$ in all $100$ (depth, replicate, gene) settings, because the sample variance of a proportion is always below its sample mean and the argument of the square root becomes negative. This is a diagnostic rather than a failure: it shows that normalized data is visibly non-Poisson to the Poisson plug-in, which correctly refuses to return a nonzero value. Applying the correct spotnorm-specific estimator is therefore essential when working with normalized data.
+
+\begin{table}[h]
+\centering
+\caption{Validation of the spotnorm plug-in estimator~(\ref{eq:rhoOT_hat_spotnorm}) against ground truth, across five sequencing-depth regimes. For each depth we average over $20$ scenes $\times$ $4$ genes $=80$ (replicate, gene) pairs. Bias standard deviation refers to the across-replicate variability of $\widehat{\corr}(\tilde O,\tilde T)-\corr(\tilde O,\tilde T)$. The naive Poisson plug-in returns $0$ in all settings.}
+\label{tab:spotnorm}
+\begin{tabular}{r|c c c c}
+\toprule
+$E[N]$ & Truth $\corr(\tilde O,\tilde T)$ & Plug-in $\widehat{\corr}(\tilde O,\tilde T)$ & Bias & Bias sd \\
+\midrule
+   100  & 0.468 & 0.475 & $+0.007$ & 0.078 \\
+   300  & 0.650 & 0.652 & $+0.002$ & 0.062 \\
+  1{,}000 & 0.837 & 0.836 & $-0.001$ & 0.015 \\
+  3{,}000 & 0.922 & 0.922 & $-0.001$ & 0.009 \\
+ 10{,}000 & 0.968 & 0.969 & $+0.001$ & 0.006 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experimental results on real data}\label{sec:realdata}
+
+We now apply the procedure to real Visium data. Our aim is to show that the regime in which an in silico prediction beats the measurement is not empty in practice, and to measure how large it is under conditions that keep the assumptions of Section~\ref{sec:notation} credible. Three settings are reported: a cross-patient benchmark on $23$ prostate slides (Section~\ref{sec:prad}), its validation by count splitting (Section~\ref{sec:validation}), and prediction within a slide from neighbouring regions (Section~\ref{sec:withinslide}). Throughout, the procedure of Section~\ref{sec:empirical} is applied with the safeguards of Section~\ref{sec:safeguards}: both axes on the same scale, spots with $N_i<0.1\times\mathrm{median}(N)$ removed, $B=1{,}000$ pairs-bootstrap resamples per gene, Benjamini--Hochberg correction at FDR $5\%$ within each slide, and a gene counted as ``prediction better'' only if it is rejected and lies on or below the diagonal.
+
+\subsection{Cross-patient prediction on 23 prostate slides}\label{sec:prad}
+
+\paragraph{Data.} We use the prostate adenocarcinoma task of HEST-Benchmark~\cite{jaume2024hest}: $23$ Visium slides from two patients, $8$ slides from patient~1 and $15$ from patient~2, with $1{,}382$ to $3{,}968$ spots per slide after the depth filter ($57{,}691$ in total). We follow the benchmark's official split: a predictor is trained on all slides of one patient and evaluated on every slide of the other, so that no spot, slide or patient used for training is ever used for testing.
+
+\paragraph{Predictor.} Each spot is represented by the embedding of the H\&E tile centred on it, computed by the M-Optimus foundation model~\cite{bioptimus2026moptimus} ($1{,}536$ dimensions; seven of the eight images of patient~1, scanned at $0.57$--$0.69\,\mu$m per pixel, were resampled to $0.5\,\mu$m per pixel). M-Optimus was trained only on proprietary data, so no HEST slide was seen during its training. Following the HEST-Benchmark recipe, used there to compare pathology foundation models such as UNI~\cite{chen2024uni}, the embeddings are reduced to $256$ principal components fitted on the training spots, and a ridge regression is fitted per gene, with its penalty chosen by leave-one-slide-out cross-validation within the training patient. We fit two predictors, one with target $\log(1+O)$ for the log-count scale and one with target $O/N$ for the proportion scale.
+
+\paragraph{Genes.} On each test slide we keep the genes whose mean count after the depth filter is at least $0.5$ per spot. This leaves $428$ to $4{,}311$ genes per slide, depending mostly on the slide's sequencing depth, and $41{,}651$ (slide, gene) pairs in total. On these genes, the median precision of a single spot is $\widehat\corr(Y,g(T))=0.65$ on the log-count scale and $\widehat\corr(\tilde O,\tilde T)=0.33$ on the proportion scale: a Visium spot measures the expression of a typical gene only loosely, which leaves room for a predictor.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_prad_crosspatient.png}
+  \caption{Cross-patient prediction on $23$ prostate Visium slides (HEST-Benchmark; $41{,}651$ (slide, gene) pairs, $57{,}691$ spots). The predictor is a ridge regression on M-Optimus embeddings of the H\&E tile centred on each spot, trained on the other patient's slides. (a)~Log-count scale: $\widehat\corr(P,Y)$ against $\widehat\corr(Y,g(T))$ with $Y=\log(1+O)$. (b)~Proportion scale: $\widehat\corr(P,\tilde O)$ against $\widehat\corr(\tilde O,\tilde T)$. Green: rejected at FDR $5\%$ (bootstrap, $B=1{,}000$, Benjamini--Hochberg per slide) and on or below the diagonal. Open diamonds: rejected but above the diagonal, which Theorem~\ref{thm:main} forbids; these are excluded from the count. The solid line $y=x$ is attained by a perfect predictor; between it and the dashed parabola $y=x^2$ the prediction is more accurate than the observation. (c)~Percentage of tested genes on which the prediction is better, per slide, for each scale.}
+  \label{fig:prad}
+\end{figure}
+
+\paragraph{Results.} Figure~\ref{fig:prad} and Table~\ref{tab:prad} report the outcome. On the log-count scale, the prediction is significantly more accurate than the measurement for $5{,}206$ of $41{,}651$ (slide, gene) pairs ($12.5\%$), on $18$ of the $23$ slides, and a single rejected pair lies above the diagonal. On the proportion scale, it is so for $2{,}350$ pairs ($5.6\%$), on all $23$ slides; $353$ further rejected pairs lie above the diagonal and are excluded, $89\%$ of them at $\widehat\corr(\tilde O,\tilde T)<0.15$, where the spotnorm estimator is least reliable. The two scales flag largely different pairs (only $542$ pairs are flagged on both), as expected since they define the truth differently: $g(T)=E[\log(1+O)\,|\,T]$ on one, the expected proportion $\tilde T$ on the other.
+
+The results differ widely between slides (Figure~\ref{fig:prad}c). On the log-count scale, four slides account for most rejections (MEND150: $1{,}859$ pairs, MEND140: $1{,}307$, MEND154: $1{,}184$, MEND151: $302$), and five slides have none. On the proportion scale, the rates are more even, between $0.3\%$ and $15\%$ per slide. Rates are similar for the two directions of the split on the proportion scale ($5.7\%$ of pairs on patient~1, $5.6\%$ on patient~2) but not on the log-count scale ($7.7\%$ and $16.2\%$).
+
+\begin{table}[h]
+\centering
+\caption{Cross-patient prediction on $23$ prostate Visium slides: number of (slide, gene) pairs on which the prediction is significantly more accurate than the measurement (rejected at FDR $5\%$ and on or below the diagonal).}
+\label{tab:prad}
+\begin{tabular}{l r r}
+\toprule
+ & Log-count scale & Proportion scale \\
+\midrule
+(Slide, gene) pairs tested & $41{,}651$ & $41{,}651$ \\
+Prediction better & $5{,}206$ ($12.5\%$) & $2{,}350$ ($5.6\%$) \\
+\quad on patient 1 / patient 2 slides & $7.7\%$ / $16.2\%$ & $5.7\%$ / $5.6\%$ \\
+Slides with at least one such gene & $18/23$ & $23/23$ \\
+Rejected but above the diagonal (excluded) & $1$ & $353$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{An example.} Figure~\ref{fig:spatial} shows two genes flagged on slide MEND151, the epithelial marker \textsc{EPCAM} and the prostate transcription factor \textsc{FOXA1}. Both are measured at about one count per spot on average (mean $1.12$ and $0.96$), and more than half of the spots have a count of zero ($52\%$ and $55\%$). The observed map is accordingly speckled, whereas the prediction, trained on the other patient, outlines the same regions as a map in which each spot is averaged with its neighbours. For \textsc{EPCAM}, $\widehat\corr(P,Y)=0.63$ and $\widehat\corr(Y,g(T))=0.76$, so that $\widehat\corr(P,g(T))=0.63/0.76\approx 0.83$ exceeds $0.76$; for \textsc{FOXA1}, $0.58/0.73\approx 0.79$ exceeds $0.73$. Both genes are also flagged on the proportion scale; on the same slide, the epithelial adhesion gene \textsc{CDH1} is flagged on both scales as well.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_spatial_MEND151.png}
+  \caption{Two genes for which the prediction is more accurate than the measurement on slide MEND151 (patient~2). From left to right: the H\&E image; the observed $\log(1+\text{count})$ per spot; the same averaged over each spot and its adjacent spots, shown only as a visual reference for the underlying pattern; the prediction of the ridge model trained on patient~1. Colour scales are set per panel. Right: the two correlations of the log-count test for each gene. Both genes are rejected at FDR $5\%$ on both scales.}
+  \label{fig:spatial}
+\end{figure}
+
+\subsection{Validation}\label{sec:validation}
+
+\paragraph{Count splitting.} We apply the check of Section~\ref{sec:safeguards} to the $23$ slides: counts are split into two halves by binomial thinning, the test is run on the first half, and flagged pairs are checked on the second half with inequality~(\ref{eq:csplit}). Run at half depth, the test flags $9{,}291$ pairs ($22.3\%$) on the log-count scale and $3{,}010$ ($7.2\%$) on the proportion scale, more than at full depth ($5{,}206$ and $2{,}350$), as expected since a noisier measurement is easier to beat (Figure~\ref{fig:csplit}b). Among these flagged pairs, the prediction is more correlated with the held-out half than the first half is for $98.8\%$ on the log-count scale and $96.1\%$ on the proportion scale; among the pairs not rejected, it is so for only $35.3\%$ and $42.0\%$ (Figure~\ref{fig:csplit}a). The test therefore selects pairs on which the prediction is confirmed on independent counts, by a criterion that uses only correlations between observed quantities.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_count_splitting.png}
+  \caption{Count-splitting validation on the $23$ prostate slides ($41{,}651$ (slide, gene) pairs). Counts are split into two independent halves by binomial thinning; the test is run on the first half and checked on the second. (a)~Percentage of pairs for which the prediction is more correlated with the held-out half than the first half is (inequality~(\ref{eq:csplit})), among pairs flagged by the test on the first half and among pairs not rejected. Dots: slides with at least $5$ pairs in the group. (b)~Percentage of pairs flagged by the test at full depth and at half depth (numbers on bars: counts of pairs).}
+  \label{fig:csplit}
+\end{figure}
+
+\subsection{Prediction from other regions of the same slide}\label{sec:withinslide}
+
+The cross-patient setting is the most demanding one. A common alternative use of in silico prediction is \emph{spatial imputation}: a slide is partly measured, and expression is predicted in other regions of the same tissue from its H\&E image. We emulate this setting on three Visium slides of different tissues: a breast cancer slide from 10x Genomics (BRCA10X, $4{,}810$ spots), a rectal cancer slide (ZEN36, $1{,}688$ spots) and the prostate slide MEND139 ($3{,}738$ spots). Each slide is cut into a $4\times 4$ grid of contiguous blocks with similar spot counts, and the blocks are assigned to $5$ folds. For each fold, the same ridge model on M-Optimus embeddings is trained on the other folds, after removing training spots within $1.5$ spot spacings of any test spot (neighbouring tiles overlap), and predicts the test spots. Every spot thus receives a prediction from a model that has seen neither the spot nor its immediate neighbours. The conditional independence $O\perp\!\!\!\perp P\,|\,T$ holds as long as the measurement noise of a test spot is independent of the counts of training spots further away.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_within_slide.png}
+  \caption{Prediction from other regions of the same slide, on the log-count scale. Each slide is cut into a $4\times4$ grid of blocks assigned to $5$ folds; each block is predicted by a ridge model on M-Optimus embeddings trained on blocks of the other folds, with a buffer of $1.5$ spot spacings. Green: rejected at FDR $5\%$ and on or below the diagonal; open diamonds: rejected but above the diagonal (excluded). (a)~10x Genomics breast cancer slide ($4{,}810$ spots, $3{,}520$ genes). (b)~Rectal cancer slide ZEN36 ($1{,}688$ spots, $6{,}055$ genes). (c)~Prostate slide MEND139 ($3{,}738$ spots, $2{,}531$ genes).}
+  \label{fig:withinslide}
+\end{figure}
+
+On the log-count scale (Figure~\ref{fig:withinslide}), the prediction is significantly more accurate than the measurement for $1{,}651$ of $3{,}520$ genes ($47\%$) on the breast slide, $3{,}830$ of $6{,}055$ ($63\%$) on the rectal slide, and $115$ of $2{,}531$ ($5\%$) on the prostate slide. On the proportion scale, the corresponding numbers are $1{,}426$ ($41\%$), $1{,}420$ ($23\%$) and $247$ ($10\%$). On MEND139, the rate is close to that of the cross-patient predictor on the same slide ($80$ genes, $3.2\%$, on the log-count scale), so that training on the same tissue helps little there. On the breast and rectal slides, by contrast, a predictor trained on the rest of the slide beats the measurement for a large fraction of genes.
+
+\subsection{Limitations}\label{sec:limitations}
+
+These results come with several qualifications. First, the cross-patient benchmark involves only two patients, both with prostate adenocarcinoma, so the rates of Table~\ref{tab:prad} should not be read as general figures; their large variation between slides already shows that they depend on the tissue section and its sequencing depth. Second, most images of patient~1 were scanned at a lower resolution than the model expects and had to be resampled, which may lower the quality of the predictions on that patient. Third, our predictor is a ridge regression on foundation-model embeddings, a simple and standard choice rather than the best possible predictor; better predictors can only enlarge the set of genes on which the prediction wins. Fourth, the conclusion of the test depends on the scale on which the truth is defined, and the two scales flag different genes; both are legitimate, but they answer different questions. Finally, all tests rely on the Poisson (or binomial) model of measurement noise. Extra-Poisson noise at the spot level, such as variation in capture efficiency, is absorbed into $T$ by our estimators; this makes the observation look more precise than it is and the test conservative, but it also changes what is meant by the ``truth''.
+
+\paragraph{Bottom line.} With a predictor that never saw the test patient, and with a test validated on held-out counts, an H\&E-based prediction is more accurate than the Visium measurement for about one tested (slide, gene) pair in eight on the log-count scale and one in eighteen on the proportion scale; with a predictor trained on other regions of the same slide, the fraction reaches $47$ to $63\%$ on two of three slides. The regime in which prediction beats observation is therefore not a curiosity but a common situation on current spot-based technologies.
+
+
+\section{Discussion}\label{sec:discussion}
+
+We collect here a few extensions, limitations, and connections that situate our framework within a broader methodological context.
+
+\paragraph{Connection to classical measurement-error theory.} The setup of Section~\ref{sec:notation}, in which $O$ is a noisy proxy for the latent quantity $T$ with $E[O\,|\,T]=T$, is exactly the \emph{classical measurement-error model} of econometrics and epidemiology~\cite{carroll2006measurement}. In the regression context, the well-known consequence is the \emph{attenuation bias}: regressing on $O$ rather than on $T$ shrinks the slope coefficient toward zero by a factor of $\sigma_T^2/\sigma_O^2$, the so-called reliability ratio, whose square root is the quantity Spearman divided by in his correction for attenuation~\cite{spearman1904proof}. Our Theorem~\ref{thm:main} item~1 shows that this reliability ratio is precisely $\corr(O,T)^2$, and the parabola threshold $\corr(P,O)>\corr(O,T)^2$ separating the two regimes of Figure~\ref{fig:regimes} can therefore be read as: an in silico predictor is more accurate than a single experimental observation if and only if its correlation with the observation exceeds the attenuation factor of using that observation as a proxy for the truth. The framework can thus be viewed as transposing a half-century of measurement-error reasoning from regression coefficients to predictor evaluation, and we expect that other tools from that literature (regression calibration, simulation extrapolation, instrumental variables) will find natural analogs in this context.
+
+\paragraph{Multiple testing across a gene panel.} In typical applications the procedure of Section~\ref{sec:empirical} will be applied to hundreds or thousands of genes simultaneously. The bootstrap furnishes a one-sided $p$-value per gene, and standard multiple-testing corrections apply directly: we recommend controlling the false discovery rate at a chosen level $q$ via the Benjamini--Hochberg procedure~\cite{benjamini1995controlling} on the $G$ per-gene $p$-values, both because the FDR is the appropriate error criterion for screening and because $p$-values for \emph{distinct} genes can be plausibly modeled as approximately independent (the dependence between $\hat D_g$ and $\hat D_{g'}$ runs only through shared sample noise, since the $g$-th and $g'$-th observations are at the same spots). Should empirical correlations between gene-level $p$-values be substantial, the more conservative Benjamini--Yekutieli variant could be used instead. We note that the test conservatively favors the experimental observation: a gene flagged as ``prediction $>$ experiment'' at FDR $q$ is unlikely to be a false positive, while genes that fail to reject the null are not necessarily ones for which the prediction is worse.
+
+\paragraph{When the framework should not be applied.} Two assumptions of Section~\ref{sec:notation} are likely to be violated in practice and worth flagging explicitly. First, $E[O\,|\,T]=T$ excludes systematic capture-efficiency biases: if the probability that a transcript is captured depends on $T$ itself (saturation at high expression, or technology-specific dropout at low expression), then $E[O\,|\,T]\neq T$ and the precision $\corr(O,T)$ no longer equals the parabola threshold. The framework can be salvaged by redefining the ``truth'' as the conditional mean $\varphi(T):=E[O\,|\,T]$ and re-running the analysis with $\varphi(T)$ in place of $T$ throughout (the proof of Theorem~\ref{thm:main} carries through unchanged), but this changes the biological interpretation of the test from a statement about $T$ to a statement about $\varphi(T)$. Second, the conditional independence $O\perp\!\!\!\perp P\,|\,T$ excludes \emph{leakage}: if the in silico predictor was trained on the same slide on which it is being evaluated, or on a slide processed in the same batch with shared technical artifacts, then $P$ may correlate with $O$ through pathways other than $T$, inflating $\corr(P,O)$ and misleadingly suggesting that the prediction beats the experiment. The procedure should therefore always be evaluated on slides that are strictly held out from training, and ideally from independent cohorts when batch effects are a concern. Both failure modes are diagnosable: the first leaves a fingerprint in the marginal distribution of $O$ (a deviation from the variance-mean relationship of the assumed noise model), the second in the distribution of $\hat D$ across genes (a left-skewed bulk of values pushed against the parabola).
+
+\paragraph{A split-half estimate of precision.} Count splitting also yields an estimator of the precision of the observation that bypasses the plug-in estimators of Section~\ref{sec:cor_OT}. By the key identity, $c:=\corr(h(O^{(1)}),h(O^{(2)}))$ equals the squared precision of a half-depth observation on any scale. On the count scale, the full observation is the sum of the two halves, and the Spearman--Brown formula of classical test theory gives the precision of the full observation, $\corr(O,T)^2=2c/(1+c)$; for proportions this holds approximately, since the two halves have nearly equal totals. On the log-count scale, however, $\log(1+O)$ is not proportional to $\log(1+O^{(1)})+\log(1+O^{(2)})$ and the extrapolation from half to full depth is not justified. This estimator still relies on Poisson noise, which makes the two halves independent given $T$, but not on the Gamma model of the logarithmic plug-in. On our prostate data, it agreed closely with the plug-in estimators, but we have not studied its bias and variance, and leave a systematic comparison to future work.
+
+\paragraph{Beyond a single observation per spot.} Some experimental designs provide multiple replicate observations $O_1,\ldots,O_K$ at the same spot, either through serial sections, spike-ins, or technical replicates. Their average $\bar O = K^{-1}\sum_k O_k$ has conditional variance $\sigma^2_{\bar O\,|\,T}=\sigma^2_{O\,|\,T}/K$, so by Theorem~\ref{thm:main} item~1, $\corr(\bar O, T) = \sqrt{\sigma_T^2/(\sigma_T^2 + E[\sigma^2_{O\,|\,T}]/K)}$, which approaches $1$ as $K\to\infty$ and shifts the parabola threshold accordingly. The framework therefore offers a principled way to compare the relative cost-effectiveness of investing in additional sequencing depth (which increases $K$ and therefore $\corr(\bar O, T)$) versus investing in a better in silico predictor (which increases $\corr(P,T)$).
+
+\paragraph{Other dependence measures.} We have used Pearson correlation throughout, both because it admits the clean multiplicative identity~(\ref{eq:key_identity}) and because it is the standard performance metric in the H\&E-to-ST prediction literature~\cite{wang2025benchmarking}. The identity does not, however, hold for Spearman correlation or other rank-based measures, which are sometimes preferred for ST data because of their robustness to the count-data marginals. Whether an analogous criterion can be derived for Spearman---or for nonparametric measures of dependence such as distance correlation or HSIC---is an interesting open question; we conjecture that an approximate identity holds when the marginal distributions of $O$ and $T$ are not too far from elliptical, but a careful study is beyond the scope of this paper.
+
+
+\section*{Acknowledgements}
+
+The author used Claude (Anthropic), an AI assistant, during this work, in particular to implement and run the experiments. The author thanks all colleagues at Bioptimus for helpful conversations, in particular Lukas Balles, Felipe Llinares, Rodolphe Jenatton, Zelda Mariet, Alex Immer, Anna Schaar, Laura Martens, Tobias Heinen and Jeanne Inchausp\'e.
+
+\appendix
+\section{Proof of Theorem~\ref{thm:main}}\label{app:proofs}
+
+We collect first two elementary lemmas, then assemble the three statements.
+
+\subsection{Technical lemmas}
+
+The proof relies on two classical decomposition identities, recorded here for convenience.
+
+\begin{lemma}[Laws of total covariance and total variance]\label{lem:total}
+For any square-integrable random variables $X$, $Y$ and any random variable $Z$ defined on the same probability space,
+\begin{align}
+    \cov(X,Y) &= E[\cov(X,Y\,|\,Z)] + \cov(E[X\,|\,Z], E[Y\,|\,Z])\,, \label{eq:LTC}\\
+    \sigma_X^2 &= E[\Var(X\,|\,Z)] + \Var(E[X\,|\,Z])\,. \label{eq:LTV}
+\end{align}
+Identity~(\ref{eq:LTV}) is the special case $Y=X$ of~(\ref{eq:LTC}).
+\end{lemma}
+
+The second lemma exploits the conditional independence assumption $O\perp\!\!\!\perp P\,|\,T$ together with $E[O\,|\,T]=T$ to reduce $\cov(O,P)$ to a simpler quantity.
+
+\begin{lemma}\label{lem:cov_reduction}
+Under the assumptions of Section~\ref{sec:notation} (namely $O\perp\!\!\!\perp P\,|\,T$ and $E[O\,|\,T]=T$),
+\begin{equation*}
+    \cov(O,P) = \cov(T,P)\,.
+\end{equation*}
+\end{lemma}
+
+\begin{proof}
+By the law of total covariance~(\ref{eq:LTC}) applied with $X=O$, $Y=P$, $Z=T$,
+\begin{equation*}
+    \cov(O,P) = E[\cov(O,P\,|\,T)] + \cov(E[O\,|\,T],E[P\,|\,T])\,.
+\end{equation*}
+The conditional independence $O\perp\!\!\!\perp P\,|\,T$ gives $\cov(O,P\,|\,T)=0$, so the first term vanishes. The assumption $E[O\,|\,T]=T$ gives $\cov(E[O\,|\,T],E[P\,|\,T])=\cov(T,E[P\,|\,T])$. By the tower property,
+\begin{equation*}
+    \cov(T,E[P\,|\,T]) = E[T\,E[P\,|\,T]] - \mu_T\mu_P = E[E[TP\,|\,T]] - \mu_T\mu_P = E[TP] - \mu_T\mu_P = \cov(T,P)\,,
+\end{equation*}
+which proves the claim.
+\end{proof}
+
+\subsection{Proof of item 1: precision of the experimental observations}
+
+Applying Lemma~\ref{lem:cov_reduction} with $P$ replaced by $T$ (the assumption $O\perp\!\!\!\perp T\,|\,T$ holds trivially since any random variable is conditionally independent of itself given the $\sigma$-algebra it generates),
+\begin{equation*}
+    \cov(O,T) = \cov(T,T) = \sigma_T^2\,.
+\end{equation*}
+By the law of total variance~(\ref{eq:LTV}) applied with $X=O$ and $Z=T$, together with $E[O\,|\,T]=T$,
+\begin{equation*}
+    \sigma_O^2 = E[\sigma_{O\,|\,T}^2] + \sigma_T^2\,.
+\end{equation*}
+Combining these two identities yields
+\begin{equation*}
+    \corr(O,T) = \frac{\cov(O,T)}{\sigma_T\sigma_O} = \frac{\sigma_T^2}{\sigma_T\sqrt{\sigma_T^2 + E[\sigma_{O\,|\,T}^2]}} = \sqrt{\frac{\sigma_T^2}{\sigma_T^2 + E[\sigma_{O\,|\,T}^2]}}\,,
+\end{equation*}
+which is~(\ref{eq:t1}).
+
+\subsection{The key identity}\label{sec:key_identity}
+
+Items~2 and~3 of Theorem~\ref{thm:main} follow from a single multiplicative identity relating the three pairwise correlations, which we state separately as it is the cleanest summary of the result.
+
+\begin{lemma}[Key identity]\label{lem:key_identity}
+Under the assumptions of Section~\ref{sec:notation} and the additional hypothesis $\sigma_T>0$ and $\sigma_P>0$,
+\begin{equation}\label{eq:key_identity}
+    \boxed{\;\corr(P,O) = \corr(P,T)\cdot\corr(O,T)\,.\;}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Combining Lemma~\ref{lem:cov_reduction} and item~1 of Theorem~\ref{thm:main},
+\begin{equation*}
+    \corr(P,O) = \frac{\cov(P,O)}{\sigma_P\sigma_O} = \frac{\cov(P,T)}{\sigma_P\sigma_O} = \corr(P,T)\cdot\frac{\sigma_T}{\sigma_O} = \corr(P,T)\cdot\corr(O,T)\,,
+\end{equation*}
+where the last step uses item~1 in the form $\sigma_T/\sigma_O = \corr(O,T)$. The assumption $\sigma_T>0$ ensures $\sigma_O>0$ via item~1, so all three correlations are well-defined.
+\end{proof}
+
+\subsection{Proof of item 2: characterization of perfect prediction}
+
+Under the hypothesis $\sigma_T>0$, item~1 gives $\corr(O,T)>0$, so dividing the key identity~(\ref{eq:key_identity}) by $\corr(O,T)$ yields $\corr(P,T)=\corr(P,O)/\corr(O,T)$. Hence $\corr(P,T)=1$ if and only if $\corr(P,O) = \corr(O,T)$, which is~(\ref{eq:t2}).
+
+\subsection{Proof of item 3: when is prediction better than measurement?}
+
+Under the hypothesis $\sigma_T>0$, item~1 gives $\corr(O,T)>0$, so we may divide the key identity~(\ref{eq:key_identity}) and obtain
+\begin{equation*}
+    \corr(P,T) > \corr(O,T) \iff \frac{\corr(P,O)}{\corr(O,T)} > \corr(O,T) \iff \corr(P,O) > \corr(O,T)^2\,,
+\end{equation*}
+which is~(\ref{eq:t3}) and concludes the proof of Theorem~\ref{thm:main}.
+
+\bibliographystyle{unsrt}
+\bibliography{bibli}
+
+\end{document}
